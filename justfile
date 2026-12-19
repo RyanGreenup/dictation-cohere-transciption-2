@@ -4,6 +4,10 @@ set ignore-comments := true
 default:
   @just --list --unsorted
 
+# Build a release binary in dist/; select CUDA and fall back to Docker when needed.
+build backend="auto" builder="auto":
+  bash scripts/build-release.sh {{quote(backend)}} {{quote(builder)}}
+
 # fmt, supply chain, lint, docs (cheapest first)
 check:
   cargo fmt --all --check

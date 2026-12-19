@@ -1,0 +1,10 @@
+services:
+  binary:
+    build:
+      context: .
+      target: binary
+      args:
+        BUILD_BACKEND: ${BUILD_BACKEND:-cuda}
+        CUDA_ARCHITECTURES: ${CUDA_ARCHITECTURES:-}
+      x-bake:
+        output: type=local,dest=dist

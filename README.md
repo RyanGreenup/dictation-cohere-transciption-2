@@ -26,6 +26,25 @@ Install the binary with `cargo install --path crates/cli`. Shell completions:
 cohere-dictation completions bash > ~/.local/share/bash-completion/completions/cohere-dictation
 ```
 
+## Release build
+
+Run `just build` to produce `dist/cohere-dictation`. The recipe builds with CUDA
+if `nvidia-smi` reports an NVIDIA GPU. If the local build tools or CUDA Toolkit
+are missing, it uses Docker Buildx to export the binary to the same path.
+The container does not need access to the GPU.
+
+```sh
+just build cpu          # Build without CUDA
+just build cuda docker  # Force a CUDA build in Docker
+```
+
+The CUDA binary selects a usable GPU at startup and uses the CPU if none is
+available. It needs a compatible NVIDIA driver to use CUDA, not the CUDA Toolkit.
+For a different GPU, set `CUDA_ARCHITECTURES` to its compute capability without
+the decimal point, such as `89` for an RTX 4090. Separate multiple values with
+semicolons. If no GPU is visible when you request CUDA, the build defaults to
+`75-virtual` for Turing and newer GPUs.
+
 ## Layout
 
 | Path | Holds |
