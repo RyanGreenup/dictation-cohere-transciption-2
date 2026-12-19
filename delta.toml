@@ -1,0 +1,13 @@
+# cargo-delta configuration, used by `just check-delta`.
+# Reference: https://github.com/tekian/cargo-delta#configuration
+#
+# cargo-delta 0.5 does not load this file on its own; pass `-c delta.toml`.
+
+# A change to any of these files marks every package as affected.
+trip_wire_patterns = [
+  ".config/nextest.toml",
+  ".github/workflows/ci.yml",
+  "delta.toml",
+  "justfile",
+  "rust-toolchain.toml",
+]

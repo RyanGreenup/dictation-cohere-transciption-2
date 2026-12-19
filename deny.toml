@@ -1,0 +1,35 @@
+# cargo-deny configuration. Run with `cargo deny check` (part of `just check`).
+# Reference: https://embarkstudios.github.io/cargo-deny/checks/cfg.html
+
+[graph]
+# Match `just check`, which lints and tests with every feature enabled.
+all-features = true
+
+[advisories]
+# Fail on any RustSec vulnerability, unmaintained or unsound crate. Add an
+# entry here only with a reason and a plan to remove it.
+ignore = []
+
+[licenses]
+# Permissive licenses only. Most crates are dual MIT/Apache-2.0; Unicode-3.0
+# is needed by unicode-ident. Add a license here only when a dependency needs it.
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "Unicode-3.0",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Workspace crates set `publish = false` and carry no license of their own.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between workspace crates have no version requirement.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

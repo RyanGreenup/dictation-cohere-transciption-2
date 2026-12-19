@@ -1,0 +1,16 @@
+# cargo-nextest configuration. Run with `just test`.
+# Reference: https://nexte.st/docs/configuration/
+
+[profile.default]
+# Report every failure in one run instead of stopping at the first.
+fail-fast = false
+# Flag a test as slow after 30s and kill it after 2 periods (60s).
+slow-timeout = { period = "30s", terminate-after = 2 }
+
+# Select with `cargo nextest run --profile ci`.
+[profile.ci]
+failure-output = "immediate-final"
+
+[profile.ci.junit]
+# Written to target/nextest/ci/junit.xml.
+path = "junit.xml"

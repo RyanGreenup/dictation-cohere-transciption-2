@@ -1,0 +1,5 @@
+# Pins the toolchain so every machine formats, lints and builds the same way.
+# Keep `rust-version` in Cargo.toml in step with this.
+[toolchain]
+channel = "1.97.1"
+components = ["clippy", "rustfmt"]
