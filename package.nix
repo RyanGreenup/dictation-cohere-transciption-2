@@ -3,8 +3,9 @@
   rustPlatform,
   config,
   cmake,
-  curl,
   makeWrapper,
+  openssl,
+  pkg-config,
   pipewire,
   pulseaudio,
   runtimeShell,
@@ -51,12 +52,16 @@ buildRustPackage (finalAttrs: {
   nativeBuildInputs = [
     cmake
     makeWrapper
+    pkg-config
   ]
   ++ lib.optionals cudaSupport [
     autoAddDriverRunpath
     cuda_nvcc
   ];
-  buildInputs = lib.optionals cudaSupport [
+  buildInputs = [
+    openssl
+  ]
+  ++ lib.optionals cudaSupport [
     cccl
     cuda_cudart
     cuda_nvml_dev.include
@@ -90,7 +95,6 @@ buildRustPackage (finalAttrs: {
     wrapProgram "$out/bin/${finalAttrs.meta.mainProgram}" \
       --suffix PATH : ${
         lib.makeBinPath [
-          curl
           pipewire
           pulseaudio
         ]

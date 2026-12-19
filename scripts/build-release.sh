@@ -29,6 +29,7 @@ if [[ $builder != docker ]]; then
     for tool in cargo cmake cc c++ make; do
         if ! command -v "$tool" >/dev/null; then missing+=("$tool"); fi
     done
+    if ! pkg-config --exists openssl 2>/dev/null; then missing+=("OpenSSL development files (pkg-config)"); fi
 fi
 
 cmake_args='-DGGML_NATIVE=OFF'

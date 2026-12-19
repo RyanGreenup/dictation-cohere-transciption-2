@@ -1,9 +1,13 @@
 //! End-to-end tests that run the compiled `cohere-dictation` binary.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::thread;
+use std::time::Duration;
 
 /// Name of the binary being tested.
 const NAME: &str = "cohere-dictation";
@@ -93,6 +97,49 @@ fn missing_local_model_fails_before_opening_the_microphone() {
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(stderr(&output).contains("model file not found:"));
+}
+
+#[test]
+fn truncated_default_model_download_leaves_no_cache_entry() {
+    let cache = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut request = BufReader::new(&mut stream);
+        let mut line = String::new();
+        while request.read_line(&mut line).unwrap() != 0 && line != "\r\n" {
+            line.clear();
+        }
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\npartial")
+            .unwrap();
+    });
+
+    let output = Command::new(BIN)
+        .arg("dictate")
+        .env_clear()
+        .env("PATH", cache.path())
+        .env("XDG_CACHE_HOME", cache.path())
+        .env("HF_ENDPOINT", endpoint)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("could not download the default model:"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        fs::read_dir(cache.path().join("cohere-dictation"))
+            .unwrap()
+            .count(),
+        0
+    );
+    server.join().unwrap();
 }
 
 #[test]

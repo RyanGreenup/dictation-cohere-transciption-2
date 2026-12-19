@@ -2,8 +2,11 @@
 
 use std::env;
 use std::fs;
+use std::io;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+
+use ureq::http::StatusCode;
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::domain::Error;
 
@@ -39,35 +42,34 @@ pub(crate) fn default_model() -> Result<PathBuf, Error> {
         return Ok(path);
     }
     fs::create_dir_all(&dir).map_err(|err| Error::context("could not create model cache", err))?;
-    let file = tempfile::NamedTempFile::new_in(dir)
+    let mut file = tempfile::NamedTempFile::new_in(dir)
         .map_err(|err| Error::context("could not create temporary model file", err))?;
-    let output = file
-        .reopen()
-        .map_err(|err| Error::context("could not open temporary model file", err))?;
     let endpoint = env::var("HF_ENDPOINT").unwrap_or_else(|_| "https://huggingface.co".into());
     let url = format!(
         "{}/{REPO}/resolve/main/{FILE}",
         endpoint.trim_end_matches('/')
     );
-    let status = Command::new("curl")
-        .args([
-            "--disable",
-            "--fail",
-            "--location",
-            "--proto",
-            "=http,https",
-            "--",
-            &url,
-        ])
-        .stdout(Stdio::from(output))
-        .status()
-        .map_err(|err| Error::command("curl", &err))?;
-    if !status.success() {
-        return Err(Error::new(
-            1,
-            format!("could not download the default model: {status}"),
+    let agent = ureq::Agent::config_builder()
+        .tls_config(
+            TlsConfig::builder()
+                .provider(TlsProvider::NativeTls)
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .new_agent();
+    let mut response = agent
+        .get(&url)
+        .call()
+        .map_err(|err| Error::context("could not download the default model", err))?;
+    if response.status() != StatusCode::OK {
+        return Err(Error::context(
+            "could not download the default model",
+            response.status(),
         ));
     }
+    io::copy(&mut response.body_mut().as_reader(), file.as_file_mut())
+        .map_err(|err| Error::context("could not download the default model", err))?;
     file.persist(&path)
         .map_err(|err| Error::context("could not save the model", err))?;
     Ok(path)

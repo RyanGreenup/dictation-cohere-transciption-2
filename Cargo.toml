@@ -28,6 +28,7 @@ signal-hook = "0.4.6"
 tempfile = "3.27.0"
 toml = "1.1.8"
 transcribe-cpp = "0.6.0"
+ureq = { version = "3.6.0", default-features = false }
 walkdir = "2.5.0"
 webrtc-vad = "0.4.0"
 
