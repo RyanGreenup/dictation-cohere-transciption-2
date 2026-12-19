@@ -1,18 +1,24 @@
 # Cohere Dictation
 
-CLI for dictation 
+Record audio and transcribe speech locally on Linux. Python is not required.
 
 ## Usage
 
 ```sh
 cargo run -- --help
-cargo run -- add 2 3
-cargo run -- add 2 3 --format json    # {"left":2,"right":3,"total":5}
+cargo run -- list-microphones
+cargo run -- record speech.wav --duration 5
+cargo run -- dictate --language en --transcript-style clean
 ```
 
-The `add` command is the serde example. The library returns a `Sum` that derives
-`Serialize` (`crates/cohere_dictation/src/domain.rs`), and the binary selects the
-output format (`crates/cli/src/main.rs`).
+Install `pactl` to list microphones and `pw-record` to capture audio. To choose a
+microphone for `record`, pass its source name with `--microphone`. Without a
+duration, press Ctrl-C to save the recording.
+
+The first `dictate` run uses a model from the Hugging Face cache if available.
+Otherwise, it uses `curl` to download and cache Cohere Transcribe 2 Nano Q8_0.
+To use a local GGUF model, pass `--model /path/to/model.gguf`. Transcripts go to
+standard output.
 
 Install the binary with `cargo install --path crates/cli`. Shell completions:
 
@@ -35,6 +41,7 @@ Members opt in with `<field>.workspace = true`.
 
 ## Development
 
+Building the transcription engine also requires a C and C++ toolchain and CMake.
 Requires [just](https://github.com/casey/just), [cargo-nextest](https://nexte.st),
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and, for `check-delta`,
 [cargo-delta](https://github.com/tekian/cargo-delta). The toolchain is pinned in

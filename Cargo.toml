@@ -19,13 +19,17 @@ cohere_dictation = { path = "crates/cohere_dictation" }
 workspace_checks = { path = "crates/workspace_checks" }
 
 # External crates
-clap = { version = "4.6.9", features = ["derive", "env"] }
+clap = { version = "4.6.9", features = ["derive"] }
 clap_complete = "4.6.12"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+indexmap = { version = "2.14.0", features = ["serde"] }
+rustix = { version = "1.1.6", features = ["process"] }
+serde_json = "1.0.157"
+signal-hook = "0.4.6"
 tempfile = "3.27.0"
 toml = "1.1.8"
+transcribe-cpp = "0.6.0"
 walkdir = "2.5.0"
+webrtc-vad = "0.4.0"
 
 [workspace.lints.rust]
 unreachable_pub = "warn"

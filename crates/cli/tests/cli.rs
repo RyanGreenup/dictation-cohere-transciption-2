@@ -1,5 +1,8 @@
 //! End-to-end tests that run the compiled `cohere-dictation` binary.
 
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::process::{Command, Output};
 
 /// Name of the binary under test.
@@ -13,33 +16,83 @@ fn cli(arguments: &[&str]) -> Output {
 }
 
 fn stdout(output: &Output) -> String {
-    String::from_utf8(output.stdout.clone()).unwrap()
+    String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
 fn stderr(output: &Output) -> String {
-    String::from_utf8(output.stderr.clone()).unwrap()
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn executable(dir: &Path, name: &str, body: &str) {
+    let path = dir.join(name);
+    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 #[test]
-fn add_prints_the_sum() {
-    let output = cli(&["add", "2", "3"]);
+fn lists_microphones_but_not_output_monitors() {
+    let dir = tempfile::tempdir().unwrap();
+    executable(
+        dir.path(),
+        "pactl",
+        "printf 'Source #1\\n\\tName: speakers.monitor\\n\\tDescription: Speakers\\n\
+         Source #2\\n\\tName: usb-mic\\n\\tDescription: USB Microphone\\n\
+         Source #3\\n\\tName: internal-mic\\n\\tDescription: Internal Microphone\\n'",
+    );
+    let output = Command::new(BIN)
+        .arg("list-microphones")
+        .env("PATH", dir.path())
+        .output()
+        .unwrap();
+
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "5\n");
+    let microphones: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        microphones,
+        serde_json::json!({"usb-mic": "USB Microphone", "internal-mic": "Internal Microphone"})
+    );
 }
 
 #[test]
-fn add_prints_the_sum_as_json() {
-    let output = cli(&["add", "2", "3", "--format", "json"]);
+fn record_reports_success_when_pipewire_writes_a_file_but_exits_with_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("speech.wav");
+    executable(
+        dir.path(),
+        "pw-record",
+        "for output do :; done\nprintf 'audio' > \"$output\"\nexit 1",
+    );
+    let output = Command::new(BIN)
+        .args(["record", "--duration", "0.1"])
+        .arg(&path)
+        .env("PATH", dir.path())
+        .output()
+        .unwrap();
+
     assert!(output.status.success(), "{}", stderr(&output));
-    let sum: cohere_dictation::Sum = serde_json::from_str(&stdout(&output)).unwrap();
-    assert_eq!(sum, cohere_dictation::add(2, 3));
+    assert_eq!(fs::read(path).unwrap(), b"audio");
 }
 
 #[test]
-fn add_rejects_a_non_number() {
-    let output = cli(&["add", "2", "three"]);
+fn rejects_duration_below_minimum_and_non_finite_values() {
+    for duration in ["0.09", "-1", "NaN", "inf"] {
+        let output = cli(&["record", "speech.wav", "--duration", duration]);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(stderr(&output).contains("duration must be finite and at least 0.1 seconds"));
+    }
+}
+
+#[test]
+fn missing_local_model_fails_before_opening_the_microphone() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = Command::new(BIN)
+        .args(["dictate", "--model"])
+        .arg(dir.path().join("absent.gguf"))
+        .env("PATH", dir.path())
+        .output()
+        .unwrap();
     assert_eq!(output.status.code(), Some(2));
-    assert!(stderr(&output).contains("invalid value 'three'"));
+    assert!(stderr(&output).contains("model file not found:"));
 }
 
 #[test]

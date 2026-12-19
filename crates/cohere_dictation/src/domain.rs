@@ -1,26 +1,44 @@
-//! Data types that the library returns. The lowest layer: it imports no other layer.
+//! Errors shared across commands.
 
-use serde::{Deserialize, Serialize};
+use std::{fmt, io};
 
-/// The two inputs of an addition with the resulting total.
-///
-/// The type derives the serde traits, so a caller can write it in any format
-/// that serde supports.
-///
-/// This is just an exemplar for Serde JSON.
-///
-/// # Examples
-///
-/// ```
-/// let sum = cohere_dictation::add(2, 3);
-/// assert_eq!(serde_json::to_string(&sum).unwrap(), r#"{"left":2,"right":3,"total":5}"#);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Sum {
-    /// First number.
-    pub left: u64,
-    /// Second number.
-    pub right: u64,
-    /// `left` plus `right`.
-    pub total: u64,
+/// A command failure and its process exit code.
+#[derive(Debug)]
+pub struct Error {
+    code: u8,
+    message: String,
 }
+
+impl Error {
+    pub(crate) fn new(code: u8, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn context(action: &str, cause: impl fmt::Display) -> Self {
+        Self::new(1, format!("{action}: {cause}"))
+    }
+
+    pub(crate) fn command(name: &str, cause: &io::Error) -> Self {
+        if cause.kind() == io::ErrorKind::NotFound {
+            Self::new(1, format!("`{name}` not found on PATH"))
+        } else {
+            Self::context(&format!("could not run {name}"), cause)
+        }
+    }
+
+    /// Process exit code for this failure.
+    pub fn exit_code(&self) -> u8 {
+        self.code
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Error {}
