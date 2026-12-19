@@ -20,6 +20,7 @@ duration, press Ctrl-C to save the recording.
 
 The first `dictate` run uses a model from the Hugging Face cache if available.
 Otherwise, it downloads and caches Cohere Transcribe 2 Nano Q8_0.
+Rustls verifies HTTPS certificates against the system certificate store.
 To use a local GGUF model, pass `--model /path/to/model.gguf`. Transcripts go to
 standard output.
 
@@ -63,8 +64,6 @@ the decimal point, such as `89` for an RTX 4090. Separate multiple values with
 semicolons. If no GPU is visible when you request CUDA, the build defaults to
 `75-virtual` for Turing and newer GPUs.
 
-The exported binary uses the host OpenSSL 3 libraries and certificate store.
-
 ## Layout
 
 | Path | Holds |
@@ -80,8 +79,7 @@ Members opt in with `<field>.workspace = true`.
 
 ## Development
 
-Building locally requires a C and C++ toolchain, CMake, `pkg-config`, and
-OpenSSL development files.
+Building locally requires a C and C++ toolchain and CMake. OpenSSL is not required.
 Requires [just](https://github.com/casey/just), [cargo-nextest](https://nexte.st),
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and, for `check-delta`,
 [cargo-delta](https://github.com/tekian/cargo-delta). The toolchain is pinned in

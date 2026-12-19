@@ -6,7 +6,7 @@ use std::io;
 use std::path::PathBuf;
 
 use ureq::http::StatusCode;
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::domain::Error;
 
@@ -52,7 +52,6 @@ pub(crate) fn default_model() -> Result<PathBuf, Error> {
     let agent = ureq::Agent::config_builder()
         .tls_config(
             TlsConfig::builder()
-                .provider(TlsProvider::NativeTls)
                 .root_certs(RootCerts::PlatformVerifier)
                 .build(),
         )

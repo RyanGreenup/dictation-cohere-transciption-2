@@ -4,8 +4,6 @@
   config,
   cmake,
   makeWrapper,
-  openssl,
-  pkg-config,
   pipewire,
   pulseaudio,
   runtimeShell,
@@ -52,16 +50,12 @@ buildRustPackage (finalAttrs: {
   nativeBuildInputs = [
     cmake
     makeWrapper
-    pkg-config
   ]
   ++ lib.optionals cudaSupport [
     autoAddDriverRunpath
     cuda_nvcc
   ];
-  buildInputs = [
-    openssl
-  ]
-  ++ lib.optionals cudaSupport [
+  buildInputs = lib.optionals cudaSupport [
     cccl
     cuda_cudart
     cuda_nvml_dev.include
@@ -89,6 +83,11 @@ buildRustPackage (finalAttrs: {
   postPatch = ''
     substituteInPlace crates/cli/tests/cli.rs \
       --replace-fail '#!/bin/sh' '#!${runtimeShell}'
+  '';
+
+  preBuild = ''
+    # Keep AWS-LC vendored despite the Cargo setup hook's system-library default.
+    export AWS_LC_SYS_USE_SYSTEM=0
   '';
 
   postInstall = ''
