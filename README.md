@@ -4,6 +4,9 @@ Record audio and transcribe speech locally on Linux. Python is not required.
 
 ## Usage
 
+> [!NOTE]
+> **TODO** Asciinema to show it.
+
 ```sh
 cargo run -- --help
 cargo run -- list-microphones
@@ -25,6 +28,21 @@ Install the binary with `cargo install --path crates/cli`. Shell completions:
 ```sh
 cohere-dictation completions bash > ~/.local/share/bash-completion/completions/cohere-dictation
 ```
+
+## Nix builds
+
+```sh
+nix build .#cpu
+nix build .#cuda
+./result/bin/cohere-dictation --help
+```
+
+`nix build` defaults to the CPU build. The CUDA build targets compute capability
+8.9 (for example, an RTX 4090) and uses the host NVIDIA driver. It does not
+require the CUDA Toolkit on the host. For other GPU targets or to build a binary
+that does not need Nix, use the release recipe below.
+
+Run `nix develop` for the Rust development shell.
 
 ## Release build
 

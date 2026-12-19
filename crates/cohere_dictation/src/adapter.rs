@@ -23,8 +23,24 @@ pub(crate) use self::model::default_model;
 
 const RECORD_RATE: u32 = 48_000;
 
-/// List microphone names and descriptions in source order.
+/// List microphone names and descriptions.
 ///
+/// Currently only supports PulseAudio.
+///
+/// # TODO
+///
+/// In priority order:
+///
+/// - [ ] Generalize
+///   - [ ] Linux
+///     - [ ] Pipewiere
+///       - Maybe
+///         - [ ] Alsa
+///         - [ ] Jack
+///   - [ ] Mac
+///   - [ ] Maybe but not very interested
+///     - [ ] Windows
+///     
 /// # Errors
 ///
 /// Returns an error if `pactl` cannot list sources.

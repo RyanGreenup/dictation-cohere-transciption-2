@@ -1,7 +1,7 @@
 //! Core library for `cohere-dictation`.
 //!
-//! All logic lives here so that it can be tested without a process boundary.
-//! The `cli` crate only parses arguments and prints results.
+//! All logic lives in this crate so that it can be tested without a process
+//! boundary. The `cli` crate only parses arguments and prints results.
 
 mod adapter;
 mod app;

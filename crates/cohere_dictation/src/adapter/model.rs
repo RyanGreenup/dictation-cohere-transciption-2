@@ -7,7 +7,10 @@ use std::process::{Command, Stdio};
 
 use crate::domain::Error;
 
+/// Repo for the Cohere Transcribe 2 Model
 const REPO: &str = "handy-computer/cohere-transcribe-2.0-nano-gguf";
+
+/// File name of the Cohere Transcribe 2 Model
 const FILE: &str = "cohere-transcribe-2.0-nano-Q8_0.gguf";
 
 pub(crate) fn default_model() -> Result<PathBuf, Error> {

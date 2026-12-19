@@ -1,4 +1,4 @@
-//! Command line definition.
+//! Command line definition
 
 use std::path::PathBuf;
 
@@ -32,22 +32,22 @@ impl From<Style> for cohere_dictation::TranscriptStyle {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
-    /// List microphone sources as a JSON object.
+    /// List microphone sources as JSON
     ListMicrophones,
-    /// Record audio from a microphone to a file.
+    /// Record audio from a microphone to a file
     Record {
-        /// Output file. The extension selects the format (for example, .wav, .flac, or .oga).
+        /// Output file, format is inferred from extension (e.g. `.wav,` `.flac,` or `.oga`).
         output: PathBuf,
         /// Source name from list-microphones. Defaults to the system input.
         #[arg(short, long)]
         microphone: Option<String>,
-        /// Stop after this many seconds (minimum 0.1). Otherwise, stop on Ctrl-C.
+        /// Duration to record for (minimum 0.1). Otherwise, stop on Ctrl-C.
         #[arg(short, long, allow_negative_numbers = true)]
         duration: Option<f64>,
     },
-    /// Listen to the microphone and print each utterance as it ends.
+    /// Listen to the microphone and print each speach section as it ends.
     Dictate {
-        /// Language code to pass to the model.
+        /// Language code to pass to the model. Defaults to English
         #[arg(short, long, default_value = "en")]
         language: String,
         /// Keep or remove fillers and repetitions.

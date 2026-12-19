@@ -2,7 +2,7 @@
 
 use std::{fmt, io};
 
-/// A command failure and its process exit code.
+/// A command failure + its process exit code.
 #[derive(Debug)]
 pub struct Error {
     code: u8,

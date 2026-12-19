@@ -1,7 +1,7 @@
 //! Command line entry point for `cohere-dictation`.
 //!
-//! This crate stays thin: it parses arguments, calls into the
-//! `cohere_dictation` library and prints the result.
+//! This crate is minimal, it parses arguments, calls into the `cohere_dictation`
+//! library and prints the result.
 
 mod args;
 

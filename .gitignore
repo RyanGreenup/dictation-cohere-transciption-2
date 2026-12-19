@@ -1,5 +1,7 @@
 /target
 /dist
+/result
+/result-*
 .agents
 .codemap
 .serena

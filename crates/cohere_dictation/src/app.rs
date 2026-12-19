@@ -12,7 +12,9 @@ use transcribe_cpp::{CancelToken, Model, RunOptions, TimestampKind, TranscriptSt
 use crate::adapter::{Recorder, default_model, read_utterances};
 use crate::domain::Error;
 
-/// Listen to the default microphone and emit each non-empty transcript until Ctrl-C.
+/// Listen to the default microphone and emit each non-empty transcript
+///
+/// Runs until Ctrl-C.
 ///
 /// If `model` is absent, reuse or download the default model from Hugging Face.
 ///

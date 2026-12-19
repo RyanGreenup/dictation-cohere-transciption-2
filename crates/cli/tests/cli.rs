@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
-/// Name of the binary under test.
+/// Name of the binary being tested.
 const NAME: &str = "cohere-dictation";
 
 /// Path to the binary, which cargo builds before integration tests run.
