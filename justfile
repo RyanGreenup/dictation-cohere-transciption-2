@@ -60,3 +60,6 @@ fix:
   # clippy's suggestions, the aggressive pass
   cargo clippy --fix --workspace --all-targets --all-features --allow-dirty --allow-staged
   cargo fmt --all
+
+install: build
+  cp ./dist/cohere-dictation ~/.local/bin/
