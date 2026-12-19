@@ -2,14 +2,16 @@
 
 mod model;
 
+use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::io::{ErrorKind, Read};
+use std::io::{self, ErrorKind, PipeReader, Read};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{ExitStatus, Output};
 use std::sync::mpsc::Sender;
 use std::thread::{self, JoinHandle};
 
+use duct::{Expression, cmd};
 use indexmap::IndexMap;
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 use signal_hook::consts::SIGINT;
@@ -45,10 +47,13 @@ const RECORD_RATE: u32 = 48_000;
 ///
 /// Returns an error if `pactl` cannot list sources.
 pub fn list_microphones() -> Result<IndexMap<String, String>, Error> {
-    let output = Command::new("pactl")
-        .args(["list", "sources"])
+    let output = cmd("pactl", ["list", "sources"])
         .env("LC_ALL", "C")
-        .output()
+        .stdin_null()
+        .stdout_capture()
+        .stderr_capture()
+        .unchecked()
+        .run()
         .map_err(|err| Error::command("pactl", &err))?;
     if !output.status.success() {
         return Err(Error::new(
@@ -87,7 +92,7 @@ fn parse_sources(list: &str) -> IndexMap<String, String> {
 /// Returns an error for an invalid duration, an unknown microphone, or a failed recording.
 pub fn record(output: &Path, microphone: Option<&str>, duration: Option<f64>) -> Result<(), Error> {
     let sample_count = duration.map(recording_samples).transpose()?;
-    let mut command = Command::new("pw-record");
+    let mut args: Vec<OsString> = Vec::new();
     if let Some(name) = microphone {
         let sources = list_microphones()?;
         if !sources.contains_key(name) {
@@ -97,25 +102,21 @@ pub fn record(output: &Path, microphone: Option<&str>, duration: Option<f64>) ->
             }
             return Err(Error::new(2, message));
         }
-        command.arg("--target").arg(name);
+        args.extend(["--target".into(), name.into()]);
     }
     if let Some(samples) = sample_count {
-        command.args([
-            "--rate",
-            &RECORD_RATE.to_string(),
-            "--sample-count",
-            &samples,
+        args.extend([
+            "--rate".into(),
+            RECORD_RATE.to_string().into(),
+            "--sample-count".into(),
+            samples.into(),
         ]);
     }
-    command.arg("--").arg(output).stderr(Stdio::piped());
+    args.extend(["--".into(), output.as_os_str().into()]);
 
-    let mut recorder = Recorder::start(&mut command, || {})?;
-    let mut stderr = Vec::new();
-    if let Some(mut pipe) = recorder.child.stderr.take() {
-        pipe.read_to_end(&mut stderr)
-            .map_err(|err| Error::context("could not read pw-record errors", err))?;
-    }
-    let status = recorder.wait()?;
+    let recorder = Recorder::start(&cmd("pw-record", args).stderr_capture(), || {})?;
+    let result = recorder.wait()?;
+    let status = result.status;
     // PipeWire 1.6.9 can exit with status 1 after a normal stop.
     if output
         .metadata()
@@ -123,7 +124,7 @@ pub fn record(output: &Path, microphone: Option<&str>, duration: Option<f64>) ->
     {
         return Ok(());
     }
-    let stderr = String::from_utf8_lossy(&stderr);
+    let stderr = String::from_utf8_lossy(&result.stderr);
     let detail = stderr.trim();
     let message = if detail.is_empty() {
         format!("recording failed: {status}")
@@ -154,29 +155,37 @@ fn failure_code(status: ExitStatus) -> u8 {
 }
 
 pub(crate) struct Recorder {
-    pub(crate) child: Child,
+    child: duct::Handle,
     signal_handle: Handle,
     signal_thread: Option<JoinHandle<()>>,
 }
 
 impl Recorder {
     fn start(
-        command: &mut Command,
+        command: &Expression,
         on_interrupt: impl FnOnce() + Send + 'static,
     ) -> Result<Self, Error> {
         let mut signals = Signals::new([SIGINT])
             .map_err(|err| Error::context("could not listen for Ctrl-C", err))?;
         // Only the parent handles terminal Ctrl-C. Forward it once to finish the recording.
         let child = command
-            .process_group(0)
-            .spawn()
+            .unchecked()
+            .before_spawn(|command| {
+                command.process_group(0);
+                Ok(())
+            })
+            .start()
             .map_err(|err| Error::command("pw-record", &err))?;
         let mut recorder = Self {
             child,
             signal_handle: signals.handle(),
             signal_thread: None,
         };
-        let pidfd = pidfd_open(Pid::from_child(&recorder.child), PidfdFlags::empty())
+        let pid = i32::try_from(recorder.child.pids()[0])
+            .ok()
+            .and_then(Pid::from_raw)
+            .expect("the single child has a positive Linux PID");
+        let pidfd = pidfd_open(pid, PidfdFlags::empty())
             .map_err(|err| Error::context("could not track pw-record", err))?;
         recorder.signal_thread = Some(
             thread::Builder::new()
@@ -191,10 +200,15 @@ impl Recorder {
         Ok(recorder)
     }
 
-    pub(crate) fn capture(on_interrupt: impl FnOnce() + Send + 'static) -> Result<Self, Error> {
-        Self::start(
-            Command::new("pw-record")
-                .args([
+    pub(crate) fn capture(
+        on_interrupt: impl FnOnce() + Send + 'static,
+    ) -> Result<(Self, PipeReader), Error> {
+        let (audio, writer) = io::pipe()
+            .map_err(|err| Error::context("could not open microphone audio pipe", err))?;
+        let recorder = Self::start(
+            &cmd(
+                "pw-record",
+                [
                     "--raw",
                     "--format",
                     "s16",
@@ -207,13 +221,15 @@ impl Recorder {
                     "--latency",
                     &format!("{FRAME_MS}ms"),
                     "-",
-                ])
-                .stdout(Stdio::piped()),
+                ],
+            )
+            .stdout_file(writer),
             on_interrupt,
-        )
+        )?;
+        Ok((recorder, audio))
     }
 
-    pub(crate) fn wait(&mut self) -> Result<ExitStatus, Error> {
+    pub(crate) fn wait(&self) -> Result<&Output, Error> {
         self.child
             .wait()
             .map_err(|err| Error::context("could not wait for pw-record", err))

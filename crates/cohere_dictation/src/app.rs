@@ -35,12 +35,7 @@ pub fn dictate(
     let cancel = CancelToken::new();
     session.set_cancel_token(&cancel);
     let stop = cancel.clone();
-    let mut recorder = Recorder::capture(move || stop.cancel())?;
-    let audio = recorder
-        .child
-        .stdout
-        .take()
-        .ok_or_else(|| Error::new(1, "pw-record did not open an audio pipe"))?;
+    let (recorder, audio) = Recorder::capture(move || stop.cancel())?;
     let (tx, rx) = mpsc::channel();
     let reader = thread::Builder::new()
         .spawn(move || read_utterances(audio, &tx))
@@ -81,7 +76,7 @@ pub fn dictate(
     reader
         .join()
         .map_err(|_| Error::new(1, "microphone reader failed"))??;
-    let status = recorder.wait()?;
+    let status = recorder.wait()?.status;
     if cancel.is_cancelled() {
         Ok(())
     } else {
