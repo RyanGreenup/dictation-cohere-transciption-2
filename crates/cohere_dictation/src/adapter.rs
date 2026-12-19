@@ -27,7 +27,7 @@ const RECORD_RATE: u32 = 48_000;
 
 /// List microphone names and descriptions.
 ///
-/// Currently only supports PulseAudio.
+/// Currently only supports `PulseAudio`.
 ///
 /// # TODO
 ///
