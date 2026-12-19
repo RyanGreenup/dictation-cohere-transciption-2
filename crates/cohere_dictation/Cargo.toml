@@ -6,14 +6,20 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-duct.workspace = true
+audioadapter-buffers.workspace = true
+cpal.workspace = true
+hound.workspace = true
 indexmap.workspace = true
-rustix.workspace = true
+ringbuf.workspace = true
+rubato.workspace = true
 signal-hook.workspace = true
 tempfile.workspace = true
 transcribe-cpp.workspace = true
 ureq = { workspace = true, features = ["rustls", "platform-verifier"] }
 webrtc-vad.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { workspace = true, features = ["pulseaudio"] }
 
 [dev-dependencies]
 workspace_checks.workspace = true

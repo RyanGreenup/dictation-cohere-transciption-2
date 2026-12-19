@@ -4,12 +4,13 @@ use std::borrow::Cow;
 use std::io;
 use std::ops::ControlFlow::{Break, Continue};
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 use transcribe_cpp::{CancelToken, Model, RunOptions, TimestampKind, TranscriptStyle};
 
-use crate::adapter::{Recorder, default_model, read_utterances};
+use crate::adapter::{Interrupt, default_model, read_utterances};
 use crate::domain::Error;
 
 /// Listen to the default microphone and emit each non-empty transcript
@@ -34,12 +35,35 @@ pub fn dictate(
         .map_err(|err| Error::context("could not open transcription session", err))?;
     let cancel = CancelToken::new();
     session.set_cancel_token(&cancel);
-    let stop = cancel.clone();
-    let (recorder, audio) = Recorder::capture(move || stop.cancel())?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let (signal_stop, signal_cancel) = (Arc::clone(&stop), cancel.clone());
+    let _interrupt = Interrupt::new(move || {
+        signal_cancel.cancel();
+        signal_stop.store(true, Ordering::Release);
+    })?;
     let (tx, rx) = mpsc::channel();
+    let (ready_tx, ready_rx) = mpsc::sync_channel(1);
+    let reader_stop = Arc::clone(&stop);
     let reader = thread::Builder::new()
-        .spawn(move || read_utterances(audio, &tx))
+        .spawn(move || {
+            read_utterances(
+                &reader_stop,
+                move || {
+                    let _ = ready_tx.send(());
+                },
+                &tx,
+            )
+        })
         .map_err(|err| Error::context("could not start microphone reader", err))?;
+    let join = || {
+        reader
+            .join()
+            .map_err(|_| Error::new(1, "microphone reader failed"))?
+    };
+    if ready_rx.recv().is_err() {
+        return join();
+    }
+
     let options = RunOptions {
         language: Some(language),
         transcript_style,
@@ -48,7 +72,7 @@ pub fn dictate(
     };
 
     on_listen();
-    let result = rx.into_iter().try_for_each(|pcm| {
+    let result = rx.iter().try_for_each(|pcm| {
         if cancel.is_cancelled() {
             return Break(Ok(()));
         }
@@ -66,25 +90,15 @@ pub fn dictate(
         Continue(())
     });
 
-    if let Break(result) = result {
-        // The reader may still be blocked in the pipe. Close the recorder before joining.
-        drop(recorder);
-        let _ = reader.join();
-        return result;
-    }
-
-    reader
-        .join()
-        .map_err(|_| Error::new(1, "microphone reader failed"))??;
-    let status = recorder.wait()?.status;
-    if cancel.is_cancelled() {
-        Ok(())
-    } else {
-        Err(Error::new(
-            1,
-            format!("microphone capture stopped: {status}"),
-        ))
-    }
+    let consumer_result = match result {
+        Break(result) => {
+            stop.store(true, Ordering::Release);
+            result
+        }
+        Continue(()) => Ok(()),
+    };
+    drop(rx);
+    consumer_result.and(join())
 }
 
 fn model_path(model: Option<&Path>) -> Result<Cow<'_, Path>, Error> {

@@ -29,6 +29,13 @@ if [[ $builder != docker ]]; then
     for tool in cargo cmake cc c++ make; do
         if ! command -v "$tool" >/dev/null; then missing+=("$tool"); fi
     done
+    if [[ $(uname -s) == Linux ]]; then
+        if ! command -v pkg-config >/dev/null; then
+            missing+=(pkg-config)
+        elif ! pkg-config --exists alsa; then
+            missing+=('ALSA development files (alsa.pc)')
+        fi
+    fi
 fi
 
 cmake_args='-DGGML_NATIVE=OFF'

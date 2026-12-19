@@ -8,7 +8,7 @@ FROM base-${BUILD_BACKEND} AS build
 ARG BUILD_BACKEND
 ARG CUDA_ARCHITECTURES
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential ca-certificates cmake \
+    && apt-get install -y --no-install-recommends build-essential ca-certificates cmake pkg-config libasound2-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=rust-toolchain /usr/local/rustup /usr/local/rustup
 COPY --from=rust-toolchain /usr/local/cargo/bin /usr/local/cargo/bin

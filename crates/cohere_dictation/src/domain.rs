@@ -1,6 +1,6 @@
 //! Errors shared across commands.
 
-use std::{fmt, io};
+use std::fmt;
 
 /// A command failure + its process exit code.
 #[derive(Debug)]
@@ -19,14 +19,6 @@ impl Error {
 
     pub(crate) fn context(action: &str, cause: impl fmt::Display) -> Self {
         Self::new(1, format!("{action}: {cause}"))
-    }
-
-    pub(crate) fn command(name: &str, cause: &io::Error) -> Self {
-        if cause.kind() == io::ErrorKind::NotFound {
-            Self::new(1, format!("`{name}` not found on PATH"))
-        } else {
-            Self::context(&format!("could not run {name}"), cause)
-        }
     }
 
     /// Process exit code for this failure.

@@ -3,10 +3,8 @@
   rustPlatform,
   config,
   cmake,
-  makeWrapper,
-  pipewire,
-  pulseaudio,
-  runtimeShell,
+  pkg-config,
+  alsa-lib,
   versionCheckHook,
   cudaSupport ? config.cudaSupport,
   cudaPackages,
@@ -29,7 +27,7 @@ let
       rustPlatform.buildRustPackage;
   manifest = lib.importTOML ./Cargo.toml;
 in
-buildRustPackage (finalAttrs: {
+buildRustPackage {
   pname = "cohere-dictation";
   inherit (manifest.workspace.package) version;
 
@@ -49,13 +47,13 @@ buildRustPackage (finalAttrs: {
   cargoBuildFlags = [ "--package=cli" ];
   nativeBuildInputs = [
     cmake
-    makeWrapper
+    pkg-config
   ]
   ++ lib.optionals cudaSupport [
     autoAddDriverRunpath
     cuda_nvcc
   ];
-  buildInputs = lib.optionals cudaSupport [
+  buildInputs = [ alsa-lib ] ++ lib.optionals cudaSupport [
     cccl
     cuda_cudart
     cuda_nvml_dev.include
@@ -80,24 +78,9 @@ buildRustPackage (finalAttrs: {
     "-Clink-arg=${lib.getLib cuda_cudart}/lib/libcudart.so"
   ];
 
-  postPatch = ''
-    substituteInPlace crates/cli/tests/cli.rs \
-      --replace-fail '#!/bin/sh' '#!${runtimeShell}'
-  '';
-
   preBuild = ''
     # Keep AWS-LC vendored despite the Cargo setup hook's system-library default.
     export AWS_LC_SYS_USE_SYSTEM=0
-  '';
-
-  postInstall = ''
-    wrapProgram "$out/bin/${finalAttrs.meta.mainProgram}" \
-      --suffix PATH : ${
-        lib.makeBinPath [
-          pipewire
-          pulseaudio
-        ]
-      }
   '';
 
   nativeInstallCheckInputs = [ versionCheckHook ];
@@ -108,4 +91,4 @@ buildRustPackage (finalAttrs: {
     mainProgram = "cohere-dictation";
     platforms = lib.platforms.linux;
   };
-})
+}

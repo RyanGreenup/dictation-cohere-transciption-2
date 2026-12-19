@@ -3,8 +3,6 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::process::{Command, Output};
 use std::thread;
 use std::time::Duration;
@@ -27,63 +25,20 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-fn executable(dir: &Path, name: &str, body: &str) {
-    let path = dir.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
-}
-
 #[test]
-fn lists_microphones_but_not_output_monitors() {
-    let dir = tempfile::tempdir().unwrap();
-    executable(
-        dir.path(),
-        "pactl",
-        "printf 'Source #1\\n\\tName: speakers.monitor\\n\\tDescription: Speakers\\n\
-         Source #2\\n\\tName: usb-mic\\n\\tDescription: USB Microphone\\n\
-         Source #3\\n\\tName: internal-mic\\n\\tDescription: Internal Microphone\\n'",
-    );
-    let output = Command::new(BIN)
-        .arg("list-microphones")
-        .env("PATH", dir.path())
-        .output()
-        .unwrap();
-
-    assert!(output.status.success(), "{}", stderr(&output));
-    let microphones: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        microphones,
-        serde_json::json!({"usb-mic": "USB Microphone", "internal-mic": "Internal Microphone"})
-    );
-}
-
-#[test]
-fn record_reports_success_when_pipewire_writes_a_file_but_exits_with_one() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("speech.wav");
-    executable(
-        dir.path(),
-        "pw-record",
-        "for output do :; done\nprintf 'audio' > \"$output\"\nexit 1",
-    );
-    let output = Command::new(BIN)
-        .args(["record", "--duration", "0.1"])
-        .arg(&path)
-        .env("PATH", dir.path())
-        .output()
-        .unwrap();
-
-    assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(fs::read(path).unwrap(), b"audio");
-}
-
-#[test]
-fn rejects_duration_below_minimum_and_non_finite_values() {
-    for duration in ["0.09", "-1", "NaN", "inf"] {
+fn rejects_duration_outside_wav_limits_and_non_finite_values() {
+    for duration in ["0.09", "-1", "NaN", "inf", "134218"] {
         let output = cli(&["record", "speech.wav", "--duration", duration]);
         assert_eq!(output.status.code(), Some(2));
         assert!(stderr(&output).contains("duration must be finite and at least 0.1 seconds"));
     }
+}
+
+#[test]
+fn rejects_non_wav_output_before_opening_the_microphone() {
+    let output = cli(&["record", "speech.flac", "--microphone", "not-a-device"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains("record writes WAV files; use a .wav output path"));
 }
 
 #[test]

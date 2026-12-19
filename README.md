@@ -14,9 +14,9 @@ cargo run -- record speech.wav --duration 5
 cargo run -- dictate --language en --transcript-style clean
 ```
 
-Install `pactl` to list microphones and `pw-record` to capture audio. To choose a
-microphone for `record`, pass its source name with `--microphone`. Without a
-duration, press Ctrl-C to save the recording.
+`record` writes mono, 16 kHz, signed 16-bit PCM in a WAV file.
+To choose a microphone, pass a key from `list-microphones` to `--microphone`.
+Without a duration, press Ctrl-C to save the recording.
 
 The first `dictate` run uses a model from the Hugging Face cache if available.
 Otherwise, it downloads and caches Cohere Transcribe 2 Nano Q8_0.
@@ -51,6 +51,7 @@ Run `just build` to produce `dist/cohere-dictation`. The recipe builds with CUDA
 if `nvidia-smi` reports an NVIDIA GPU. If the local build tools or CUDA Toolkit
 are missing, it uses Docker Buildx to export the binary to the same path.
 The container does not need access to the GPU.
+Linux release binaries require the ALSA runtime library (`libasound.so.2`).
 
 ```sh
 just build cpu          # Build without CUDA
@@ -79,7 +80,8 @@ Members opt in with `<field>.workspace = true`.
 
 ## Development
 
-Building locally requires a C and C++ toolchain and CMake. OpenSSL is not required.
+Building locally requires a C and C++ toolchain and CMake. On Linux, it also
+requires `pkg-config` and the ALSA development files. OpenSSL is not required.
 Requires [just](https://github.com/casey/just), [cargo-nextest](https://nexte.st),
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and, for `check-delta`,
 [cargo-delta](https://github.com/tekian/cargo-delta). The toolchain is pinned in

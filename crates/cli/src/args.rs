@@ -34,14 +34,14 @@ impl From<Style> for cohere_dictation::TranscriptStyle {
 pub(crate) enum Command {
     /// List microphone sources as JSON
     ListMicrophones,
-    /// Record audio from a microphone to a file
+    /// Record microphone audio to a 16 kHz mono WAV file
     Record {
-        /// Output file, format is inferred from extension (e.g. `.wav,` `.flac,` or `.oga`).
+        /// Output path with a .wav extension or no extension.
         output: PathBuf,
-        /// Source name from list-microphones. Defaults to the system input.
+        /// Microphone key from list-microphones. Defaults to the system input.
         #[arg(short, long)]
         microphone: Option<String>,
-        /// Duration to record for (minimum 0.1). Otherwise, stop on Ctrl-C.
+        /// Duration in seconds (minimum 0.1). Otherwise, stop on Ctrl-C.
         #[arg(short, long, allow_negative_numbers = true)]
         duration: Option<f64>,
     },

@@ -25,5 +25,7 @@ jobs:
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2
         with:
           tool: just,cargo-nextest,cargo-deny
+      - name: Install ALSA development files
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev
       - run: just check
       - run: just test --profile ci
